@@ -2,10 +2,10 @@
 import PackageDescription
 
 let package = Package(
-    name: "Kover",
+    name: "Keymaster",
     platforms: [.macOS(.v14)],
     targets: [
-        .executableTarget(name: "Kover", path: "Sources/KoverApp"),
-        .executableTarget(name: "kover-helper", path: "Sources/KoverHelper"),
+        .executableTarget(name: "Keymaster", path: "Sources/App"),
+        .executableTarget(name: "keymaster-helper", path: "Sources/Helper"),
     ]
 )

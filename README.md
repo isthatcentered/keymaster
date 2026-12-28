@@ -1,45 +1,56 @@
-# Kover
+# Keymaster
 
-A macOS menu bar app that turns the MacBook's built-in keyboard off, so you can rest an external keyboard on top of it. Kanata keeps working on every other keyboard, and your `kanata.kbd` is not touched.
+A macOS menu bar app that is in charge of [Kanata](https://github.com/jtroo/kanata):
 
-- **Click** the icon for the menu, **Option-click** it to toggle.
-- Quitting Kover (or a crash) turns the built-in keyboard back on.
-- When you connect a keyboard that Kanata has not picked up, Kover restarts Kanata, whether the built-in keyboard is on or off. This works for any USB or Bluetooth keyboard.
+- Turns Kanata on and off. It stays that way after a restart.
+- Chooses the config Kanata uses. A config with a mistake is refused, with Kanata's explanation, and the current one keeps running.
+- Reloads the config after you edit it.
+- Restarts Kanata when you connect a keyboard it has not picked up, over USB or Bluetooth.
+- Turns the MacBook's built-in keyboard off, so you can rest an external keyboard on top of it. **Option-click** the icon to toggle this. Quitting Keymaster turns it back on.
+
+A message at the bottom of the screen shows when Kanata is starting and when it is ready.
 
 ## How it works
 
-Kanata runs as root and holds every keyboard exclusively. To take the built-in one, a small root helper stops Kanata, seizes the built-in keyboard, and starts Kanata again.
+Keymaster decides, and launchd runs Kanata. So Kanata starts at boot, restarts after a crash, and keeps running when Keymaster is not.
 
-The app talks to the helper over a socket owned by launchd, which starts one helper per connection. The built-in keyboard stays off for as long as that connection is open, so there is no other state to keep in sync.
+Kanata needs root, and so does taking the built-in keyboard away from it. A small root helper does both. The app talks to it over a socket owned by launchd, which starts one helper per request. For the built-in keyboard, the request lasts as long as the keyboard is off, so there is no other state to keep in sync.
 
 | File | Role |
 |---|---|
-| `Sources/KoverHelper/main.swift` | Root helper: seizes the keyboard, restarts Kanata |
-| `Sources/KoverApp/main.swift` | Menu bar app |
-| `Sources/KoverApp/Helper.swift` | Connection to the helper |
-| `Sources/KoverApp/KeyboardWatcher.swift` | Knows which keyboards Kanata has picked up |
-| `Sources/KoverApp/KanataIndicator.swift` | "Kanata is starting… / ready" message at the bottom of the screen |
+| `Sources/Helper/main.swift` | Root helper: controls the Kanata service, seizes the built-in keyboard |
+| `Sources/App/main.swift` | Menu bar app |
+| `Sources/App/Kanata.swift` | Reads Kanata's status and config |
+| `Sources/App/HelperConnection.swift` | One request to the helper |
+| `Sources/App/KeyboardWatcher.swift` | Knows which keyboards Kanata has picked up |
+| `Sources/App/KanataIndicator.swift` | Message at the bottom of the screen |
+
+Kanata's service is `/Library/LaunchDaemons/dev.keymaster.kanata.plist`, and its log is `/var/log/keymaster-kanata.log`.
 
 ## Install
+
+Kanata and its Karabiner driver must already work: see [Kanata's macOS guide](https://github.com/jtroo/kanata/blob/main/docs/setup-macos.md).
 
 ```bash
 ./scripts/build-app.sh --install
 sudo ./scripts/install-helper.sh
-open /Applications/Kover.app
+open /Applications/Keymaster.app
 ```
 
-Then add `/Library/PrivilegedHelperTools/dev.kover.kanata-helper` to both **Input Monitoring** and **Accessibility** in **System Settings → Privacy & Security** (press ⌘⇧G in the file picker to paste the path). The app itself needs no permissions.
+An existing `dev.kanata.kanata` service is replaced, and its config carries over.
+
+Then add `/Library/PrivilegedHelperTools/dev.keymaster.helper` to both **Input Monitoring** and **Accessibility** in **System Settings → Privacy & Security** (press ⌘⇧G in the file picker to paste the path). Only turning the built-in keyboard off needs this. The app itself needs no permissions.
 
 If you change the helper and reinstall it, remove and re-add it in both lists. Rebuilding only the app does not affect them.
 
 ## Check
 
 ```bash
-./scripts/check.sh   # turns the built-in keyboard off for a few seconds, twice
+./scripts/check.sh   # turns Kanata and the built-in keyboard off for a few seconds
 ```
 
-## Uninstall the helper
+## Uninstall
 
 ```bash
-sudo ./scripts/uninstall-helper.sh
+sudo ./scripts/uninstall-helper.sh   # also restores the Kanata service it replaced
 ```

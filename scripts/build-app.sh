@@ -3,8 +3,8 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 BUILD_DIR="$ROOT_DIR/build"
-APP_BUNDLE="$BUILD_DIR/Kover.app"
-INSTALL_PATH="/Applications/Kover.app"
+APP_BUNDLE="$BUILD_DIR/Keymaster.app"
+INSTALL_PATH="/Applications/Keymaster.app"
 
 echo "==> Building release binary..."
 cd "$ROOT_DIR"
@@ -20,16 +20,16 @@ swift "$ROOT_DIR/scripts/generate-icon.swift" "$ICONSET_DIR"
 iconutil -c icns "$ICONSET_DIR" -o "$APP_BUNDLE/Contents/Resources/AppIcon.icns"
 rm -rf "$ICONSET_DIR"
 
-echo "==> Assembling Kover.app..."
-cp "$BIN_DIR/Kover" "$APP_BUNDLE/Contents/MacOS/Kover"
+echo "==> Assembling Keymaster.app..."
+cp "$BIN_DIR/Keymaster" "$APP_BUNDLE/Contents/MacOS/Keymaster"
 cp "$ROOT_DIR/Resources/Info.plist" "$APP_BUNDLE/Contents/Info.plist"
-chmod +x "$APP_BUNDLE/Contents/MacOS/Kover"
+chmod +x "$APP_BUNDLE/Contents/MacOS/Keymaster"
 
-cp "$BIN_DIR/kover-helper" "$BUILD_DIR/kover-helper"
+cp "$BIN_DIR/keymaster-helper" "$BUILD_DIR/keymaster-helper"
 
 echo "==> Ad-hoc signing..."
-codesign --force --sign - --identifier dev.kover.kanata-helper "$BUILD_DIR/kover-helper"
-codesign --force --deep --sign - --identifier dev.kover.app "$APP_BUNDLE"
+codesign --force --sign - --identifier dev.keymaster.helper "$BUILD_DIR/keymaster-helper"
+codesign --force --deep --sign - --identifier dev.keymaster.app "$APP_BUNDLE"
 
 if [[ "${1:-}" == "--install" ]]; then
     echo "==> Installing to $INSTALL_PATH..."

@@ -3,7 +3,7 @@ import SwiftUI
 /// A small message at the bottom of the screen. It never takes focus or clicks.
 @MainActor
 final class KanataIndicator {
-    enum Message { case waiting, ready, failed }
+    enum Message: Equatable { case waiting, ready, off, failed(String) }
 
     private var panel: NSPanel?
     private var hide: DispatchWorkItem?
@@ -22,12 +22,21 @@ final class KanataIndicator {
         panel.alphaValue = 1
         panel.orderFrontRegardless()
 
-        guard message != .waiting else { return }
-        let hide = DispatchWorkItem {
-            MainActor.assumeIsolated { panel.animator().alphaValue = 0 }
+        let seconds: Double
+        switch message {
+        case .waiting: return
+        case .ready, .off: seconds = 1.5
+        case .failed: seconds = 5
+        }
+        let hide = DispatchWorkItem { [weak self] in
+            MainActor.assumeIsolated { self?.fadeOut() }
         }
         self.hide = hide
-        DispatchQueue.main.asyncAfter(deadline: .now() + (message == .ready ? 1.5 : 5), execute: hide)
+        DispatchQueue.main.asyncAfter(deadline: .now() + seconds, execute: hide)
+    }
+
+    func fadeOut() {
+        panel?.animator().alphaValue = 0
     }
 
     private func makePanel() -> NSPanel {
@@ -54,9 +63,12 @@ private struct IndicatorView: View {
             case .ready:
                 Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
                 Text("Kanata is ready")
-            case .failed:
+            case .off:
+                Image(systemName: "power.circle.fill").foregroundStyle(.secondary)
+                Text("Kanata is off")
+            case .failed(let reason):
                 Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
-                Text("Kanata hasn't picked up every keyboard")
+                Text(reason)
             }
         }
         .font(.system(size: 12, weight: .medium))

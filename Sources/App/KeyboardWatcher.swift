@@ -11,7 +11,7 @@ final class KeyboardWatcher {
     private var newKeyboards: Set<IOHIDDevice> = []
     private var check: DispatchWorkItem?
 
-    /// Also reports keyboards that are already connected. Kover never opens any of them.
+    /// Also reports keyboards that are already connected. Keymaster never opens any of them.
     init(onConnect: @escaping () -> Void, onIgnoredKeyboard: @escaping () -> Void) {
         self.onConnect = onConnect
         self.onIgnoredKeyboard = onIgnoredKeyboard
@@ -69,7 +69,7 @@ final class KeyboardWatcher {
             defer { IOObjectRelease(client) }
             // For example "pid 123, kanata".
             let creator = IORegistryEntryCreateCFProperty(client, "IOUserClientCreator" as CFString, nil, 0)
-            if (creator?.takeRetainedValue() as? String)?.hasSuffix(", kanata") == true { return true }
+            if (creator?.takeRetainedValue() as? String)?.contains(", kanata") == true { return true }
         }
         return false
     }

@@ -76,7 +76,9 @@ func renderIcon(pixelSize: Int) -> Data? {
             // Spacebar row
             let spaceW = kbW * 0.44
             let spaceRect = NSRect(x: kbRect.midX - spaceW / 2.0, y: y, width: spaceW, height: keyH)
+            NSColor(calibratedRed: 0.98, green: 0.45, blue: 0.32, alpha: 1.0).setFill()
             NSBezierPath(roundedRect: spaceRect, xRadius: keyH * 0.25, yRadius: keyH * 0.25).fill()
+            NSColor(calibratedRed: 0.12, green: 0.15, blue: 0.20, alpha: 1.0).setFill()
         } else {
             for c in 0..<cols {
                 let x = kbRect.minX + padX + CGFloat(c) * (keyW + gap)
@@ -85,26 +87,6 @@ func renderIcon(pixelSize: Int) -> Data? {
             }
         }
     }
-
-    // Accent diagonal slash (indigo-blue/amber shield feel)
-    let slashStart = NSPoint(x: cardRect.minX + cardRect.width * 0.20, y: cardRect.minY + cardRect.height * 0.20)
-    let slashEnd = NSPoint(x: cardRect.maxX - cardRect.width * 0.20, y: cardRect.maxY - cardRect.height * 0.20)
-
-    NSColor(calibratedRed: 0.09, green: 0.11, blue: 0.16, alpha: 1.0).setStroke()
-    let outline = NSBezierPath()
-    outline.lineWidth = max(2.0, size * 0.095)
-    outline.lineCapStyle = .round
-    outline.move(to: slashStart)
-    outline.line(to: slashEnd)
-    outline.stroke()
-
-    NSColor(calibratedRed: 0.98, green: 0.45, blue: 0.32, alpha: 1.0).setStroke()
-    let slash = NSBezierPath()
-    slash.lineWidth = max(1.5, size * 0.055)
-    slash.lineCapStyle = .round
-    slash.move(to: slashStart)
-    slash.line(to: slashEnd)
-    slash.stroke()
 
     NSGraphicsContext.restoreGraphicsState()
     return rep.representation(using: .png, properties: [:])
