@@ -32,12 +32,14 @@ Kanata's service is `/Library/LaunchDaemons/dev.keymaster.kanata.plist`, and its
 Kanata and its Karabiner driver must already work: see [Kanata's macOS guide](https://github.com/jtroo/kanata/blob/main/docs/setup-macos.md).
 
 ```bash
+git clone https://github.com/isthatcentered/keymaster.git
+cd keymaster
 ./scripts/build-app.sh --install
 sudo ./scripts/install-helper.sh
 open /Applications/Keymaster.app
 ```
 
-An existing `dev.kanata.kanata` service is replaced, and its config carries over.
+An existing `dev.kanata.kanata` service is replaced, and its config carries over. Otherwise, choose a config from the menu to turn Kanata on.
 
 Then add `/Library/PrivilegedHelperTools/dev.keymaster.helper` to both **Input Monitoring** and **Accessibility** in **System Settings → Privacy & Security** (press ⌘⇧G in the file picker to paste the path). Only turning the built-in keyboard off needs this. The app itself needs no permissions.
 
