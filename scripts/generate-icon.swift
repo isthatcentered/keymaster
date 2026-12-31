@@ -10,6 +10,15 @@ guard CommandLine.arguments.count >= 2 else {
 let iconsetURL = URL(fileURLWithPath: CommandLine.arguments[1])
 try FileManager.default.createDirectory(at: iconsetURL, withIntermediateDirectories: true)
 
+func color(_ hex: Int) -> NSColor {
+    NSColor(
+        srgbRed: CGFloat(hex >> 16 & 0xFF) / 255,
+        green: CGFloat(hex >> 8 & 0xFF) / 255,
+        blue: CGFloat(hex & 0xFF) / 255,
+        alpha: 1
+    )
+}
+
 func renderIcon(pixelSize: Int) -> Data? {
     let size = CGFloat(pixelSize)
     guard let rep = NSBitmapImageRep(
@@ -29,64 +38,58 @@ func renderIcon(pixelSize: Int) -> Data? {
     guard let ctx = NSGraphicsContext(bitmapImageRep: rep) else { return nil }
     NSGraphicsContext.current = ctx
 
-    let rect = NSRect(x: 0, y: 0, width: size, height: size)
-    let inset = size * 0.08
-    let cardRect = rect.insetBy(dx: inset, dy: inset)
-    let radius = cardRect.width * 0.22
+    // The design below uses a 188-unit square with its origin at the top left.
+    // On the canvas it takes 824 of 1024 points, as macOS icons do.
+    let transform = NSAffineTransform()
+    transform.translateX(by: size * 100 / 1024, yBy: size * 924 / 1024)
+    transform.scaleX(by: size * 824 / 1024 / 188, yBy: -size * 824 / 1024 / 188)
+    transform.concat()
 
-    // Dark slate gradient squircle background
-    let bgPath = NSBezierPath(roundedRect: cardRect, xRadius: radius, yRadius: radius)
-    let gradient = NSGradient(
-        starting: NSColor(calibratedRed: 0.14, green: 0.17, blue: 0.23, alpha: 1.0),
-        ending: NSColor(calibratedRed: 0.08, green: 0.10, blue: 0.14, alpha: 1.0)
-    )
-    gradient?.draw(in: bgPath, angle: -90)
+    let gapColor = color(0x2B1216)
+    let blue = color(0x2F9FE8)
+    let cream = color(0xFDF8EE)
+    let yellow = color(0xF4B223)
+    let red = color(0xAD2F3B)
 
-    // Subtle border
-    NSColor(calibratedWhite: 1.0, alpha: 0.14).setStroke()
-    bgPath.lineWidth = max(1.0, size * 0.012)
-    bgPath.stroke()
+    // Outline
+    let outline = NSBezierPath()
+    outline.move(to: NSPoint(x: 46, y: 0))
+    outline.line(to: NSPoint(x: 142, y: 0))
+    outline.curve(to: NSPoint(x: 188, y: 46), controlPoint1: NSPoint(x: 173, y: 0), controlPoint2: NSPoint(x: 188, y: 15))
+    outline.line(to: NSPoint(x: 188, y: 142))
+    outline.curve(to: NSPoint(x: 142, y: 188), controlPoint1: NSPoint(x: 188, y: 173), controlPoint2: NSPoint(x: 173, y: 188))
+    outline.line(to: NSPoint(x: 46, y: 188))
+    outline.curve(to: NSPoint(x: 0, y: 142), controlPoint1: NSPoint(x: 15, y: 188), controlPoint2: NSPoint(x: 0, y: 173))
+    outline.line(to: NSPoint(x: 0, y: 46))
+    outline.curve(to: NSPoint(x: 46, y: 0), controlPoint1: NSPoint(x: 0, y: 15), controlPoint2: NSPoint(x: 15, y: 0))
+    outline.close()
+    outline.addClip()
+    gapColor.setFill()
+    outline.fill()
 
-    // Keyboard body silhouette
-    let kbW = cardRect.width * 0.68
-    let kbH = cardRect.height * 0.40
-    let kbRect = NSRect(
-        x: (size - kbW) / 2.0,
-        y: (size - kbH) / 2.0,
-        width: kbW,
-        height: kbH
-    )
-    let kbPath = NSBezierPath(roundedRect: kbRect, xRadius: kbH * 0.16, yRadius: kbH * 0.16)
-    NSColor(calibratedWhite: 0.94, alpha: 0.95).setFill()
-    kbPath.fill()
-
-    // Keycap cutouts
-    NSColor(calibratedRed: 0.12, green: 0.15, blue: 0.20, alpha: 1.0).setFill()
-    let rows = 3
-    let cols = 7
-    let padX = kbW * 0.08
-    let padY = kbH * 0.14
-    let gap = kbW * 0.028
-    let keyW = (kbW - padX * 2 - gap * CGFloat(cols - 1)) / CGFloat(cols)
-    let keyH = (kbH - padY * 2 - gap * CGFloat(rows - 1)) / CGFloat(rows)
-
-    for r in 0..<rows {
-        let y = kbRect.minY + padY + CGFloat(r) * (keyH + gap)
-        if r == 0 {
-            // Spacebar row
-            let spaceW = kbW * 0.44
-            let spaceRect = NSRect(x: kbRect.midX - spaceW / 2.0, y: y, width: spaceW, height: keyH)
-            NSColor(calibratedRed: 0.98, green: 0.45, blue: 0.32, alpha: 1.0).setFill()
-            NSBezierPath(roundedRect: spaceRect, xRadius: keyH * 0.25, yRadius: keyH * 0.25).fill()
-            NSColor(calibratedRed: 0.12, green: 0.15, blue: 0.20, alpha: 1.0).setFill()
-        } else {
-            for c in 0..<cols {
-                let x = kbRect.minX + padX + CGFloat(c) * (keyW + gap)
-                let kRect = NSRect(x: x, y: y, width: keyW, height: keyH)
-                NSBezierPath(roundedRect: kRect, xRadius: keyH * 0.25, yRadius: keyH * 0.25).fill()
-            }
-        }
+    // Keys, cropped by the outline
+    func key(_ x: CGFloat, _ y: CGFloat, width: CGFloat = 100, _ fill: NSColor) {
+        fill.setFill()
+        NSBezierPath(roundedRect: NSRect(x: x, y: y, width: width, height: 100), xRadius: 8, yRadius: 8).fill()
     }
+    for x: CGFloat in [-80, 26, 132] { key(x, -70, blue) }
+    for x: CGFloat in [-62, 150] { key(x, 36, blue) }
+    key(44, 36, cream)
+    key(-90, 142, blue)
+    key(16, 142, width: 200, yellow)
+
+    // The letter K, 56 units high, centred on the cream key
+    let letter = NSBezierPath()
+    let points: [(CGFloat, CGFloat)] = [
+        (0, 0), (20, 0), (20, 46), (50, 0), (75, 0), (46.5, 43), (79, 100), (54, 100), (32, 61), (20, 79), (20, 100), (0, 100),
+    ]
+    for (index, point) in points.enumerated() {
+        let position = NSPoint(x: 94 + (point.0 - 39.5) * 0.56, y: 86 + (point.1 - 50) * 0.56)
+        if index == 0 { letter.move(to: position) } else { letter.line(to: position) }
+    }
+    letter.close()
+    red.setFill()
+    letter.fill()
 
     NSGraphicsContext.restoreGraphicsState()
     return rep.representation(using: .png, properties: [:])
