@@ -74,7 +74,7 @@ func validate(_ config: String, with program: String) -> String? {
     let message = String(decoding: output.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
     process.waitUntilExit()
     if process.terminationStatus == 0 { return nil }
-    return message.isEmpty ? "Kanata rejected this config." : message
+    return message.isEmpty ? "Kanata rejected this configuration." : message
 }
 
 /// Kanata's errors quote the config, so this root helper must not read files its client could not.

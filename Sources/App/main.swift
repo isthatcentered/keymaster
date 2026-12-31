@@ -135,7 +135,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc private func chooseConfig() {
         let panel = NSOpenPanel()
-        panel.message = "Choose a Kanata config"
+        panel.message = "Choose a Kanata configuration"
         panel.allowedContentTypes = [UTType(filenameExtension: "kbd") ?? .data]
         if let config = Kanata.config {
             panel.directoryURL = URL(fileURLWithPath: config).deletingLastPathComponent()
@@ -357,10 +357,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         add(kanataTitle, nil, to: menu)
         add(kanata == .off ? "Turn Kanata On" : "Turn Kanata Off", #selector(toggleKanata), to: menu).isEnabled = !isBusy
-        let configs = add("Config: \(Kanata.config.map(shortName) ?? "None")", nil, to: menu)
+        let configs = add("Configuration: \(Kanata.config.map(shortName) ?? "None")", nil, to: menu)
         configs.submenu = makeConfigMenu()
         configs.isEnabled = !isBusy
-        add("Reload Config", #selector(reloadConfig), to: menu).isEnabled = !isBusy && kanata != .off
+        add("Reload Configuration", #selector(reloadConfig), to: menu).isEnabled = !isBusy && kanata != .off
         if kanata == .failing { add("Show Kanata's Log", #selector(showLog), to: menu) }
 
         menu.addItem(.separator())
@@ -420,7 +420,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 let alert = NSAlert()
                 if message.contains("\n") {
                     // Kanata's config errors point at the mistake with aligned text.
-                    alert.messageText = "Kanata can't use this config"
+                    alert.messageText = "Kanata can't use this configuration"
                     let text = NSTextField(wrappingLabelWithString: message)
                     text.font = .monospacedSystemFont(ofSize: 11, weight: .regular)
                     text.preferredMaxLayoutWidth = 560

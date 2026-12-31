@@ -3,8 +3,8 @@
 A macOS menu bar app that is in charge of [Kanata](https://github.com/jtroo/kanata):
 
 - Turns Kanata on and off. It stays that way after a restart.
-- Chooses the config Kanata uses. A config with a mistake is refused, with Kanata's explanation, and the current one keeps running.
-- Reloads the config after you edit it.
+- Chooses the configuration Kanata uses. A configuration with a mistake is refused, with Kanata's explanation, and the current one keeps running.
+- Reloads the configuration after you edit it.
 - Restarts Kanata when you connect a keyboard it has not picked up, over USB or Bluetooth.
 - Turns the MacBook's built-in keyboard off, so you can rest an external keyboard on top of it. **Option-click** the icon to toggle this. Quitting Keymaster turns it back on.
 
@@ -23,8 +23,9 @@ Kanata needs root, and so does taking the built-in keyboard away from it. A smal
 |---|---|
 | `Sources/Helper/main.swift` | Root helper: controls the Kanata service, seizes the built-in keyboard |
 | `Sources/App/main.swift` | Menu bar app |
-| `Sources/App/Kanata.swift` | Reads Kanata's status and config |
+| `Sources/App/Kanata.swift` | Reads Kanata's status and configuration |
 | `Sources/App/HelperConnection.swift` | One request to the helper |
+| `Sources/App/MenuBarIcons.swift` | Draws the logo for the menu bar |
 | `Sources/App/KeyboardWatcher.swift` | Knows which keyboards are connected and which Kanata has picked up |
 | `Sources/App/Popup.swift` | Pop-up at the bottom of the screen |
 
@@ -42,7 +43,7 @@ sudo ./scripts/install-helper.sh
 open /Applications/Keymaster.app
 ```
 
-An existing `dev.kanata.kanata` service is replaced, and its config carries over. Otherwise, choose a config from the menu to turn Kanata on.
+An existing `dev.kanata.kanata` service is replaced, and its configuration carries over. Otherwise, choose a configuration from the menu to turn Kanata on.
 
 Then add `/Library/PrivilegedHelperTools/dev.keymaster.helper` to both **Input Monitoring** and **Accessibility** in **System Settings → Privacy & Security** (press ⌘⇧G in the file picker to paste the path). Only turning the built-in keyboard off needs this. The app itself needs no permissions.
 
