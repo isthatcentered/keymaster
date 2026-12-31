@@ -7,8 +7,6 @@ enum KeyboardState { case on, turningOff, off, turningOn }
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-    private let indicator = KanataIndicator()
-    private var indicatorTimer: Timer?
     private var watcher: KeyboardWatcher?
 
     /// Open for as long as the built-in keyboard is off.
@@ -18,6 +16,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var kanata = Kanata.Status.off { didSet { updateStatusItem() } }
     private var kanataIsChanging = false
 
+    private lazy var popup = Popup(
+        onSwitch: { [weak self] in self?.toggleKeyboard() },
+        onButton: { [weak self] in self?.popupButtonClicked() },
+        onClick: { [weak self] in self?.popupClicked() }
+    )
+    private var popupTimer: Timer?
+    private var popupState = PopupState()
+
     private var isBusy: Bool { kanataIsChanging || keyboard == .turningOff || keyboard == .turningOn }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -25,14 +31,44 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         statusItem.button?.action = #selector(statusItemClicked)
         statusItem.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
         kanata = Kanata.status
-        watcher = KeyboardWatcher { [weak self] in
-            self?.kanata = Kanata.status
-            self?.showKanataProgress()
+        watcher = KeyboardWatcher { [weak self] name in
+            self?.keyboardConnected(name)
+        } onDisconnect: { [weak self] name in
+            self?.keyboardDisconnected(name)
         } onIgnoredKeyboard: { [weak self] in
-            // Also right while something else is changing: helpers take turns.
-            _ = HelperConnection("restart") { error in
-                if let error { self?.showError(error) }
-            }
+            self?.restartKanataForNewKeyboard()
+        }
+    }
+
+    // MARK: External keyboards
+
+    private func keyboardConnected(_ name: String) {
+        refreshKanata()
+        popupState.countdown = nil
+        popupState.disconnected = nil
+        popupState.connecting.insert(name)
+        showPopup(for: 8)
+    }
+
+    private func keyboardDisconnected(_ name: String) {
+        guard watcher?.externalKeyboards.isEmpty == true else { return }
+        if keyboard == .off || keyboard == .turningOff {
+            popupState.disconnected = name
+            popupState.countdown = Popup.countdownSeconds
+            showPopup(for: 2)
+        } else {
+            closePopup()
+        }
+    }
+
+    private func restartKanataForNewKeyboard() {
+        popupState.isRestartingKanata = true
+        // Also right while something else is changing: helpers take turns.
+        _ = HelperConnection("restart") { [weak self] error in
+            guard let self else { return }
+            popupState.isRestartingKanata = false
+            refreshKanata()
+            if let error { showPopup(for: 2, problem: .init(title: "Couldn’t restart Kanata", details: error)) }
         }
     }
 
@@ -40,30 +76,52 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc private func toggleKeyboard() {
         guard !isBusy else { return }
-        kanata = Kanata.status
+        refreshKanata()
+        popupState.countdown = nil
+        popupState.connecting = []
         if keyboard == .on {
             keyboard = .turningOff
             hold = HelperConnection("hold") { [weak self] in
                 self?.keyboard = .off
+                self?.watcher?.kanataRestarted()
             } onClose: { [weak self] error in
-                self?.hold = nil
-                self?.keyboard = .on
-                if let error { self?.showError(error) }
+                self?.holdEnded(error)
             }
         } else {
             keyboard = .turningOn
             hold?.finish()
         }
-        showKanataProgress()
+        showPopup(for: 2)
+    }
+
+    private func holdEnded(_ error: String?) {
+        let wasOff = keyboard == .off
+        hold = nil
+        keyboard = .on
+        popupState.countdown = nil
+        watcher?.kanataRestarted()
+        if let error {
+            showPopup(for: 2, problem: .init(title: "Couldn’t turn off", details: error))
+        } else if wasOff {
+            let details = "Keymaster's helper stopped unexpectedly, so the MacBook keyboard is on again."
+            showPopup(for: 2, problem: .init(title: "Turned back on", details: details))
+        }
     }
 
     // MARK: Kanata
+
+    /// While the helper restarts Kanata, launchd does not know the service for a moment.
+    private var isKanataRestarting: Bool { isBusy || popupState.isRestartingKanata }
+
+    private func refreshKanata() {
+        if !isKanataRestarting { kanata = Kanata.status }
+    }
 
     @objc private func toggleKanata() {
         if kanata == .off {
             if let config = Kanata.config { start(config) } else { chooseConfig() }
         } else {
-            changeKanata("stop") { [weak self] in self?.indicator.show(.off) }
+            changeKanata("stop")
         }
     }
 
@@ -90,51 +148,174 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Kanata.rememberConfig()
         changeKanata("start \(config)") { [weak self] in
             Kanata.rememberConfig()
-            self?.showKanataProgress()
+            self?.watcher?.kanataRestarted()
         }
     }
 
-    private func changeKanata(_ command: String, onSuccess: @escaping () -> Void) {
+    private func changeKanata(_ command: String, onSuccess: @escaping () -> Void = {}) {
         guard !isBusy else { return }
         kanataIsChanging = true
         _ = HelperConnection(command) { [weak self] error in
-            self?.kanataIsChanging = false
-            self?.kanata = Kanata.status
-            if let error { self?.showError(error) } else { onSuccess() }
+            guard let self else { return }
+            kanataIsChanging = false
+            refreshKanata()
+            if let error { return showError(error) }
+            onSuccess()
+            showPopup(for: 2)
         }
     }
 
     @objc private func showLog() { NSWorkspace.shared.open(Kanata.log) }
 
-    // MARK: Kanata indicator
+    // MARK: Pop-up
 
-    /// Shows the indicator until Kanata is ready. Shows nothing if it is off or ready already.
-    private func showKanataProgress() {
-        guard indicatorTimer?.isValid != true, kanata != .off, !isKanataReady else { return }
-        indicator.show(.waiting)
-        var deadline = Date().addingTimeInterval(20)
-        let timer = Timer(timeInterval: 0.2, repeats: true) { [weak self] timer in
-            MainActor.assumeIsolated {
-                guard let self else { return }
-                if self.isBusy { deadline = Date().addingTimeInterval(20) }
-                guard self.isKanataReady || Date() > deadline else { return }
-                self.indicatorTimer?.invalidate()
-                self.kanata = Kanata.status
-                switch self.kanata {
-                case .off: self.indicator.fadeOut()
-                case .running where self.isKanataReady: self.indicator.show(.ready)
-                case .running: self.indicator.show(.failed("Kanata hasn't picked up every keyboard"))
-                case .failing: self.indicator.show(.failed("Kanata can't start. Its log is in Keymaster's menu."))
-                }
-            }
-        }
-        RunLoop.main.add(timer, forMode: .common)
-        indicatorTimer = timer
+    /// What the pop-up needs to know besides the state of the keyboards and Kanata. Its times are
+    /// seconds left, counted only while the Mac is awake.
+    private struct PopupState {
+        struct Problem { let title, details: String }
+
+        /// Keyboards that Kanata has not had yet since they connected.
+        var connecting: Set<String> = []
+        /// The last external keyboard, if it disconnected while the built-in one was off.
+        var disconnected: String?
+        /// Until the built-in keyboard turns on by itself.
+        var countdown: Double?
+        var problem: Problem?
+        var isRestartingKanata = false
+        var kanataIsFailing = false
+
+        var visibleFor = 0.0
+        var untilFade = 0.0
+        var untilGivingUp = 0.0
+        var untilStatusCheck = 0.0
+        var lastUpdate = Date()
     }
 
-    private var isKanataReady: Bool {
+    /// Shows the pop-up until everything is ready, and then for this many more seconds.
+    private func showPopup(for seconds: Double, problem: PopupState.Problem? = nil) {
+        popupState.problem = problem
+        popupState.kanataIsFailing = false
+        popupState.visibleFor = seconds
+        popupState.untilFade = seconds
+        popupState.untilGivingUp = 20
+        popupState.untilStatusCheck = 1
+        popupState.lastUpdate = Date()
+        if popupTimer == nil {
+            let timer = Timer(timeInterval: 0.1, repeats: true) { [weak self] _ in
+                MainActor.assumeIsolated { self?.updatePopup() }
+            }
+            RunLoop.main.add(timer, forMode: .common)
+            popupTimer = timer
+        }
+        updatePopup()
+    }
+
+    private func closePopup() {
+        popupTimer?.invalidate()
+        popupTimer = nil
+        popup.fadeOut()
+        popupState = PopupState(isRestartingKanata: popupState.isRestartingKanata)
+    }
+
+    private func updatePopup() {
+        guard let watcher else { return }
+        // Little of a long gap counts: the Mac was asleep, and its keyboards need time to reconnect.
+        let elapsed = min(Date().timeIntervalSince(popupState.lastUpdate), 0.5)
+        popupState.lastUpdate = Date()
+        let isPointedAt = popup.isPointedAt
+
+        if let countdown = popupState.countdown, keyboard == .off, !isBusy, !isPointedAt {
+            popupState.countdown = countdown - elapsed
+            if countdown <= elapsed { return toggleKeyboard() }
+        }
+
         // While something is changing, Kanata may still be the old one that is about to stop.
-        !isBusy && (kanata == .off || watcher?.isKanataReady(builtInIsOff: keyboard == .off) == true)
+        let isReady = !isKanataRestarting && (kanata == .off || watcher.isKanataReady(builtInIsOff: keyboard == .off))
+        if isKanataRestarting {
+            popupState.untilGivingUp = 20
+            popupState.untilStatusCheck = 1
+        } else if isReady {
+            popupState.kanataIsFailing = false
+        } else {
+            popupState.untilGivingUp -= elapsed
+            popupState.untilStatusCheck -= elapsed
+            if popupState.untilStatusCheck <= 0 {
+                popupState.untilStatusCheck = 1
+                let wasFailing = kanata == .failing
+                kanata = Kanata.status
+                // Twice in a row, because Kanata also is not running for a moment when it starts.
+                if wasFailing, kanata == .failing { popupState.kanataIsFailing = true }
+            }
+        }
+        let isWaiting = !isReady && !popupState.kanataIsFailing && popupState.untilGivingUp > 0
+
+        let content = popupContent(isReady: isReady, isWaiting: isWaiting, watcher)
+        popup.show(content)
+
+        if isWaiting || content.notice != nil {
+            popupState.untilFade = popupState.visibleFor
+        } else {
+            popupState.untilFade -= elapsed
+            if isPointedAt { popupState.untilFade = max(popupState.untilFade, 1) }
+            if popupState.untilFade <= 0 { closePopup() }
+        }
+    }
+
+    private func popupContent(isReady: Bool, isWaiting: Bool, _ watcher: KeyboardWatcher) -> PopupContent {
+        func status(isReady: Bool) -> PopupContent.Status {
+            if kanata == .off, !kanataIsChanging { return .off }
+            if isReady, !isBusy { return .ready }
+            if popupState.kanataIsFailing { return .cantStart }
+            return isWaiting ? .starting : .notRemapped
+        }
+
+        var content = PopupContent()
+        content.kanata = status(isReady: isReady)
+        content.builtInIsOn = keyboard == .on || keyboard == .turningOn
+        content.builtInIsChanging = isBusy
+        content.keyboards = watcher.externalKeyboards.map { keyboard in
+            let status = status(isReady: keyboard.isReady)
+            if status == .ready { popupState.connecting.remove(keyboard.name) }
+            let isConnecting = status == .starting && popupState.connecting.contains(keyboard.name)
+            return .init(name: keyboard.name, status: isConnecting ? .connecting : status)
+        }
+        if content.keyboards.isEmpty, let name = popupState.disconnected {
+            content.keyboards = [.init(name: name, status: .disconnected)]
+        }
+
+        if let countdown = popupState.countdown, keyboard == .off {
+            content.notice = .turnsOn(inSeconds: countdown)
+        } else if let problem = popupState.problem {
+            content.notice = .problem(problem.title, button: "Why?")
+        } else if !isReady, !isWaiting {
+            // Only says what no line above it says already.
+            let isShown = content.keyboards.isEmpty || content.keyboards.contains { $0.status == content.kanata }
+            if popupState.kanataIsFailing {
+                content.notice = .problem(isShown ? nil : "Kanata can’t start", button: "Show Log")
+            } else {
+                content.notice = .problem(isShown ? nil : "MacBook not ready", button: "Try Again")
+            }
+        }
+        return content
+    }
+
+    private func popupButtonClicked() {
+        if popupState.countdown != nil {
+            popupState.countdown = nil  // Keep Off
+        } else if let problem = popupState.problem {
+            closePopup()
+            showError(problem.details)
+        } else if popupState.kanataIsFailing {
+            closePopup()
+            showLog()
+        } else {
+            changeKanata("restart")  // Try Again
+        }
+    }
+
+    /// A problem stays until it is clicked. The rest goes away by itself.
+    private func popupClicked() {
+        if case .problem = popup.content.notice { closePopup() }
     }
 
     // MARK: Menu bar
@@ -164,7 +345,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc private func statusItemClicked() {
         if NSApp.currentEvent?.modifierFlags.contains(.option) == true { return toggleKeyboard() }
-        if !kanataIsChanging { kanata = Kanata.status }
+        refreshKanata()
         statusItem.menu = makeMenu()
         statusItem.button?.performClick(nil)
         statusItem.menu = nil

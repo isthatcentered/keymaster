@@ -8,7 +8,10 @@ A macOS menu bar app that is in charge of [Kanata](https://github.com/jtroo/kana
 - Restarts Kanata when you connect a keyboard it has not picked up, over USB or Bluetooth.
 - Turns the MacBook's built-in keyboard off, so you can rest an external keyboard on top of it. **Option-click** the icon to toggle this. Quitting Keymaster turns it back on.
 
-A message at the bottom of the screen shows when Kanata is starting and when it is ready.
+A small pop-up at the bottom of the screen shows when Kanata is starting and when it is ready. It also appears when you:
+
+- **Connect a keyboard**, with a switch to turn the built-in one off.
+- **Disconnect the last one** while the built-in one is off. The built-in keyboard turns on after 10 seconds, unless you click **Keep Off**.
 
 ## How it works
 
@@ -22,8 +25,8 @@ Kanata needs root, and so does taking the built-in keyboard away from it. A smal
 | `Sources/App/main.swift` | Menu bar app |
 | `Sources/App/Kanata.swift` | Reads Kanata's status and config |
 | `Sources/App/HelperConnection.swift` | One request to the helper |
-| `Sources/App/KeyboardWatcher.swift` | Knows which keyboards Kanata has picked up |
-| `Sources/App/KanataIndicator.swift` | Message at the bottom of the screen |
+| `Sources/App/KeyboardWatcher.swift` | Knows which keyboards are connected and which Kanata has picked up |
+| `Sources/App/Popup.swift` | Pop-up at the bottom of the screen |
 
 Kanata's service is `/Library/LaunchDaemons/dev.keymaster.kanata.plist`, and its log is `/var/log/keymaster-kanata.log`.
 
