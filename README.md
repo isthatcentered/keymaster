@@ -1,17 +1,54 @@
 # Keymaster
 
-A macOS menu bar app that is in charge of [Kanata](https://github.com/jtroo/kanata):
+Runs [Kanata](https://github.com/jtroo/kanata) from your Mac's menu bar, and minds your keyboards.
 
-- Turns Kanata on and off. It stays that way after a restart.
-- Chooses the configuration Kanata uses. A configuration with a mistake is refused, with Kanata's explanation, and the current one keeps running.
-- Reloads the configuration after you edit it.
-- Restarts Kanata when you connect a keyboard it has not picked up, over USB or Bluetooth.
-- Turns the MacBook's built-in keyboard off, so you can rest an external keyboard on top of it. **Option-click** the icon to toggle this. Quitting Keymaster turns it back on.
+[![Watch the film: one minute, with sound](media/film.jpg)](media/keymaster.mp4)
 
-A small pop-up at the bottom of the screen shows when Kanata is starting and when it is ready. It also appears when you:
+## Your keyboards
 
-- **Connect a keyboard**, with a switch to turn the built-in one off.
-- **Disconnect the last one** while the built-in one is off. The built-in keyboard turns on after 10 seconds, unless you click **Keep Off**.
+### Plug one in
+
+Your configuration is already on it, over USB or Bluetooth.
+
+![A keyboard is plugged into a MacBook, and a pop-up says Kanata is ready](media/plug-in.gif)
+
+### Rest it on your MacBook
+
+Turn the MacBook keyboard off, and nothing gets pressed underneath. **Option-click** the menu bar icon to do it at any time.
+
+![A keyboard resting on a MacBook types stray letters, until the MacBook keyboard is switched off in the pop-up](media/rest-on-macbook.gif)
+
+### Unplug it
+
+The MacBook keyboard turns back on after 10 seconds, unless you click **Keep Off**. It also turns on when you quit Keymaster.
+
+![The keyboard is unplugged, a countdown runs, and the MacBook keyboard turns back on](media/unplug.gif)
+
+## Your configurations
+
+### Turn Kanata on
+
+It stays on after a restart, until you turn it off.
+
+![Turn Kanata On is clicked in the menu, and a pop-up says Kanata is ready](media/turn-on.gif)
+
+### Switch
+
+Say, from gaming to work.
+
+![Another configuration is chosen in the menu](media/switch-configuration.gif)
+
+### Edit, then reload
+
+Your changes apply right away.
+
+![A line is added to a configuration, then Reload Configuration is clicked](media/reload.gif)
+
+### Make a typo
+
+Keymaster shows you where, and your previous configuration keeps running.
+
+![A configuration with a typo is reloaded, and a message points at the typo](media/typo.gif)
 
 ## How it works
 
@@ -60,3 +97,7 @@ If you change the helper and reinstall it, remove and re-add it in both lists. R
 ```bash
 sudo ./scripts/uninstall-helper.sh   # also restores the Kanata service it replaced
 ```
+
+## Credits
+
+The film's music is "Loopster" by Kevin MacLeod ([incompetech.com](https://incompetech.com)), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Its sound effects are by Joseph Sardin ([BigSoundBank.com](https://bigsoundbank.com)).
