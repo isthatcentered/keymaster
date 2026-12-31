@@ -28,12 +28,16 @@ struct PopupContent: Equatable {
 @MainActor
 final class Popup {
     static let countdownSeconds = 10.0
+    /// How far it slides, up as it appears and down as it goes.
+    private static let slide = 46.0
 
     private let model = PopupModel()
     private lazy var panel = makePanel()
     var content: PopupContent { model.content }
     private(set) var isVisible = false
     private var pointerAtStart: NSPoint?
+    /// Where the pop-up rests once it has slid in.
+    private var restingFrame = NSRect.zero
 
     init(onSwitch: @escaping () -> Void, onButton: @escaping () -> Void, onClick: @escaping () -> Void) {
         model.onSwitch = onSwitch
@@ -45,25 +49,53 @@ final class Popup {
         if model.content != content || !isVisible {
             model.content = content
             let size = PopupView.size(of: content)
-            if let screen = (isVisible ? panel.screen : nil) ?? NSScreen.main {
+            if let screen = (isVisible ? currentScreen : nil) ?? NSScreen.main {
                 let origin = NSPoint(x: screen.visibleFrame.midX - size.width / 2, y: screen.visibleFrame.minY + 24)
-                panel.setFrame(NSRect(origin: origin, size: size), display: true)
-                panel.invalidateShadow()
+                let frame = NSRect(origin: origin, size: size)
+                // The countdown changes the content all the time: only a new frame may cut a slide short.
+                if isVisible, frame != restingFrame {
+                    move(to: frame, alpha: 1, duration: 0)
+                    panel.invalidateShadow()
+                }
+                restingFrame = frame
             }
         }
         guard !isVisible else { return }
         isVisible = true
         pointerAtStart = NSEvent.mouseLocation
         panel.ignoresMouseEvents = false
-        panel.animator().alphaValue = 1
+        if panel.alphaValue == 0 {
+            panel.setFrame(loweredFrame, display: true)
+            panel.invalidateShadow()
+        }
         panel.orderFrontRegardless()
+        move(to: restingFrame, alpha: 1, duration: 0.3)
     }
 
     func fadeOut() {
         guard isVisible else { return }
         isVisible = false
         panel.ignoresMouseEvents = true
-        panel.animator().alphaValue = 0
+        move(to: loweredFrame, alpha: 0, duration: 0.3)
+    }
+
+    /// Not the panel's own answer: that can be the display below while the pop-up slides.
+    private var currentScreen: NSScreen? {
+        NSScreen.screens.first { $0.frame.contains(NSPoint(x: restingFrame.midX, y: restingFrame.midY)) }
+    }
+
+    private var loweredFrame: NSRect {
+        let isStill = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        return restingFrame.offsetBy(dx: 0, dy: isStill ? 0 : -Self.slide)
+    }
+
+    private func move(to frame: NSRect, alpha: Double, duration: Double) {
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = duration
+            context.timingFunction = CAMediaTimingFunction(name: alpha == 1 ? .easeOut : .easeInEaseOut)
+            panel.animator().setFrame(frame, display: true)
+            panel.animator().alphaValue = alpha
+        }
     }
 
     /// Whether the pointer was moved onto the pop-up. One that merely was there already must not
@@ -113,7 +145,7 @@ private struct PopupView: View {
         let rows = (content.keyboards.isEmpty ? 1 : content.keyboards.count + 1) + (content.notice == nil ? 0 : 1)
         var isNarrow = content.keyboards.isEmpty
         if case .problem(.some, _) = content.notice { isNarrow = false }
-        return NSSize(width: isNarrow ? 204 : 276, height: Double(rows) * rowHeight + 8)
+        return NSSize(width: isNarrow ? 204 : 296, height: Double(rows) * rowHeight + 8)
     }
 
     var body: some View {
