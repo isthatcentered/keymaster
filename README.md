@@ -2,7 +2,7 @@
 
 Runs [Kanata](https://github.com/jtroo/kanata) from your Mac's menu bar, and minds your keyboards.
 
-[![Watch the film: one minute, with sound](media/film.jpg)](https://cdn.jsdelivr.net/gh/isthatcentered/keymaster@main/media/keymaster.mp4)
+[![Watch the film: one minute, with sound](media/film.jpg)](https://cdn.jsdelivr.net/gh/isthatcentered/keymaster@main/media/film.mp4)
 
 ## Your keyboards
 
